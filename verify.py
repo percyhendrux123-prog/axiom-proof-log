@@ -46,15 +46,18 @@ def no_repeats(pairs):
 def check(path):
     """Return (rows, problems)."""
     rows, problems, prev = [], [], FIRST
-    with open(path, encoding="utf-8") as handle:
-        lines = handle.read().splitlines()
+    try:
+        with open(path, encoding="utf-8") as handle:
+            lines = handle.read().splitlines()
+    except (OSError, UnicodeDecodeError) as error:
+        return rows, ["the log cannot be read (%s)" % error]
     for number, line in enumerate(lines, 1):
         where = "line %d" % number
         try:
             row = json.loads(line, object_pairs_hook=no_repeats)
             if not isinstance(row, dict):
                 raise ValueError("not a row")
-        except ValueError as error:
+        except (ValueError, RecursionError) as error:
             problems.append("%s: cannot be read (%s)" % (where, error))
             prev = None
             continue
@@ -92,12 +95,17 @@ def main():
     args = parser.parse_args()
 
     rows, problems = check(args.log)
-    if args.expect and args.expect not in [r.get("hash") for r in rows]:
+    # "is not None": an empty value (an unset variable in a script) must fail, not skip the check.
+    if args.expect is not None and args.expect not in [r.get("hash") for r in rows]:
         problems.append("the hash you saved is not in this log: rows were cut off or the log was rebuilt")
     if args.evidence and not problems:
         seq, salt, path = args.evidence
-        with open(path, "rb") as handle:
-            digest = hashlib.sha256(handle.read()).hexdigest()
+        try:
+            with open(path, "rb") as handle:
+                digest = hashlib.sha256(handle.read()).hexdigest()
+        except OSError as error:
+            print("PROBLEM FOUND\n  the evidence file cannot be read (%s)" % error)
+            return 1
         match = [r for r in rows if str(r["seq"]) == seq]
         if not match or commitment(salt, digest) != match[0]["evidence"]:
             problems.append("that file and salt do not match row %s" % seq)
@@ -110,7 +118,7 @@ def main():
         return 1
     print("OK: %d rows. None edited, removed from the start or middle, or moved." % len(rows))
     print("Last row hash: %s" % rows[-1]["hash"])
-    if not args.expect:
+    if args.expect is None:
         print("Not checked: rows cut off the end, or a full rebuild. Save the hash above and use --expect next time.")
     return 0
 
