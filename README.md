@@ -59,3 +59,17 @@ A match means the file is the same one the row was made from. No other row is ex
 - Without a hash saved earlier, it cannot show that rows were cut off the end or that the log was rebuilt.
 - It is not everything we did. A person picks the rows, and work that could identify someone is left out.
 - The first rows were all added on one day, from records kept at the time of the work.
+- A row says what was true on its date. Work that moved on later gets a new row; old ones are not edited.
+
+## Tests
+
+```
+python3 -m unittest -v
+```
+
+They edit, cut, reorder and rebuild copies of the log and check that `verify.py` says so. CI runs them
+on Linux, macOS and Windows.
+
+## Licence
+
+MIT, see `LICENSE`. Security problems: see `SECURITY.md`.
